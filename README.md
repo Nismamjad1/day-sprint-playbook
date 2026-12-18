@@ -4,6 +4,8 @@ A phased plan for a two-person team that has one day (09:00–21:00) to understa
 
 > **The rule that wins:** a simple agent on the right problem with a clear € number beats an impressive architecture.
 
+**Detailed plan:** the agents, skills, MCPs, bottleneck method, ontology and evaluation are in [PLAN.md](PLAN.md).
+
 ---
 
 ## Roles
