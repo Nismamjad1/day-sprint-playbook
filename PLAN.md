@@ -119,6 +119,8 @@ Most ontologies only describe things. Palantir’s idea is that an ontology also
 
 ## Master list of skills
 
+Built and tested in [`starter-kit/`](starter-kit/): `git-guardrails`, `data-profiler`, `use-case-ranker`, `agent-spec`, `doc-extractor` and `pitch-builder`.
+
 There are 30 custom skills. The 17 marked “Yes” get written the night before, and the rest are short prompts written on the day if needed. Official skills to install: `xlsx`, `pdf`, `docx`, `pptx`, `mcp-builder`, `skill-creator`.
 
 | # | Skill | Phase | What it does | Subagent | Owner | Night before |

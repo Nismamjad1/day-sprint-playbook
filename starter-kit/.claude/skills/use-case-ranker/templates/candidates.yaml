@@ -1,0 +1,54 @@
+# Candidate agents for use-case-ranker.
+# Every number is a triple: [low case, base case, high case].
+# "Low" means the cautious case, so put the WORSE value there
+# (fewer cases, fewer minutes saved, MORE review time, higher run cost).
+# Leave a lever out if it doesn't apply. Count each euro under ONE lever only.
+
+settings:
+  gross_salary_eur: [38000, 42000, 48000]   # per full-time person per year
+  load_factor: 1.45                          # employer charges on top of gross salary
+  hours_per_year: 1607                       # French full-time working hours
+  cost_of_capital: 0.06                      # for cash freed by faster cycles
+  # Share of the steady-state saving reached each month in year 1:
+  # 1 month Shadow, 2 months Assisted, then Automated.
+  ramp: [0, 0.5, 0.5, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+candidates:
+  - name: Capital call processing
+    steps: {code: 3, model: 1, person: 1}    # level 2 tags
+    feasibility: 4                           # 1-5: can we build it end to end in about 4 hours?
+    blast_radius: 2                          # 1-5: how bad is it if the agent is wrong?
+    volume_per_year: [500, 600, 700]
+    labour:
+      minutes_per_case: [35, 45, 55]
+      automation_share: [0.5, 0.65, 0.8]     # share of those minutes the agent removes
+      review_minutes_per_case: [6, 4, 3]     # human review that remains
+    errors:
+      errors_per_year: [10, 20, 30]
+      cost_per_error_eur: [100, 150, 200]
+      reduction: [0.5, 0.7, 0.9]
+    delays:
+      cash_freed_eur: [0, 50000, 100000]     # working capital released by a faster cycle
+      penalties_avoided_eur: [0, 0, 0]
+      revenue_eur: [0, 0, 0]
+    run_cost_per_case_eur: [0.10, 0.05, 0.02]
+    build_cost_eur: [8000, 5000, 3000]       # pilot set-up and integration
+    sources:
+      minutes_per_case: "interview row 12 + process-miner median"
+      volume_per_year: "ledger, 2026 Jan-Nov annualised"
+
+  - name: Supplier invoice matching
+    steps: {code: 4, model: 1, person: 1}
+    feasibility: 5
+    blast_radius: 3
+    volume_per_year: [4000, 5000, 6000]
+    labour:
+      minutes_per_case: [4, 6, 8]
+      automation_share: [0.5, 0.7, 0.85]
+      review_minutes_per_case: [1.5, 1, 0.5]
+    costs:
+      eur_per_year: [3000, 8000, 15000]      # duplicates and overpayments recovered
+    run_cost_per_case_eur: [0.02, 0.01, 0.005]
+    build_cost_eur: [6000, 4000, 2500]
+    sources:
+      costs: "anomaly-scan: paid duplicates never credited back"
