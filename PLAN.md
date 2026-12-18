@@ -19,6 +19,43 @@ The phases follow hard alarms. Each phase ends with a gate that must pass before
 
 The day runs to 21:00. Use any time after 18:00 for rehearsal only.
 
+## From task to agent: three levels
+
+Finding a task and designing an agent are two different jobs. Phases 1 and 2 go through three levels in order, and each level ends with its own output file. Don't start a level until the one before it is done. A spec without a level 1 number has no € story, and a number without a breakdown doesn't tell you what to automate.
+
+| Level | Question it answers | Example (capital call) | When | Output file | Done when |
+| --- | --- | --- | --- | --- | --- |
+| 1. Operational discovery | Where do the minutes and € go? | “Employees spend 45 minutes processing a capital call.” | Phase 1, 09:00–10:30 | `outputs/01-discovery.md` | Each bottleneck has a quote, a number and € (10:30 audit alarm) |
+| 2. Functional decomposition | Which steps, objects and rules make up the task? | “The capital-call workflow involves PDF extraction, entity resolution, liquidity reconciliation, IBAN verification and Partner approval.” | 10:30–11:00, for the top 2 or 3 candidates | `outputs/02a-decomposition.md` | Every step is tagged with who does it, minutes, system, the objects and rules it touches, and whether code, a model or a person should do it |
+| 3. FDE technical spec | How exactly will the agent do it? | “A stateful workflow with a document-extraction node, read-only SQL tools, deterministic validation, exception routing and a durable human approval checkpoint.” | 11:00–11:30, for the chosen task only | `outputs/02b-agent-spec.md` | The CEO confirms the pick and the threshold (11:30 lock alarm) |
+
+**Level 1** comes from the bottleneck method below: `data-room-inventory`, `data-profiler`, `interview-to-table`, `process-miner`, `value-stream-diagnostic`, `anomaly-scan` and `process-mapper`.
+
+**Level 2** is the bridge. Each step of the task gets one tag:
+
+- **Code:** maths, matching, lookups, rules. Deterministic, free and testable.
+- **Model:** reading documents and drafting text. Only these steps use an LLM.
+- **Person:** judgement and approval.
+
+The tags also feed feasibility into `use-case-ranker`. A task that is mostly “code” and “model” steps with one “person” step at the end is a good first agent. Skills: `process-mapper`, `context-graph`, `semantic-rules`, `use-case-ranker`.
+
+**Level 3** turns each level 2 step into one part of the agent. Skills: `agent-spec`, `approval-and-log`.
+
+| Level 2 step | Tag | Level 3 design |
+| --- | --- | --- |
+| PDF extraction | Model | Extraction node using the `doc-extractor` cascade. Returns schema output only and never acts |
+| Entity resolution | Code | Read-only SQL tool on the identity crosswalk. Matches below 0.9 go to review |
+| Liquidity reconciliation | Code | Deterministic check against the “available liquidity” rule (a layer 2 view) |
+| IBAN verification | Code | Deterministic check against master data. A changed IBAN is routed as an exception |
+| Partner approval | Person | Durable approval checkpoint: LangGraph `interrupt()`, queue in SQLite, every decision logged |
+
+**The pitch arc follows the same three levels,** told through one task:
+
+1. **Level 1, the problem:** one sentence with one number, for example “45 minutes per capital call, 600 calls a year”.
+2. **Level 2, the map:** the steps, coloured code, model or person, each linked to its source.
+3. **Level 3, the agent:** the live demo, where one case clears, one waits for approval and one injection is caught.
+4. **Then the €** with low, base and high cases, the guardrails, and what happens on Monday.
+
 ## Finding the bottleneck
 
 Work on the step that holds back the most money, where the data proves the problem and the CEO agrees. Everything runs by 10:30, so each step only runs when the data supports it.
@@ -114,7 +151,7 @@ There are 30 custom skills. The 17 marked “Yes” get written the night before
 | 26 | `nlp-extraction-eval` | 3 | Precision and recall of interview and email extraction against 20 hand-checked rows. Every quote must appear word for word in the transcript | eval-security | B |  |
 | 27 | `eval-guardrails` | 3 | Agent-level test: ledger matches as free labels plus 10 hand-labelled edge cases, two baselines, a backtest on past months, injection tests, zero unapproved actions, accuracy with a 95% interval | eval-security | B | Yes |
 | 28 | `rollout-planner` | 4 | Shadow, Assisted, Automated with a ramp. A 30-day pilot with go/no-go KPIs and a rollback plan. Outputs land in tools staff already use. Staff council note at 50+ employees | fde | Both |  |
-| 29 | `pitch-builder` | 4 | Problem with one number, live demo, five-lever scorecard, guardrails, Monday plan, reuse across clients, one screenshot per M1–M7 step | fde | Both | Yes |
+| 29 | `pitch-builder` | 4 | One task told through the three levels (problem with one number, map, live demo), five-lever scorecard, guardrails, Monday plan, reuse across clients, one screenshot per M1–M7 step | fde | Both | Yes |
 | 30 | `pitch-redteam` | 4 | Three personas (the company’s CEO, a startup founder, a CFO) ask the 12 hardest questions, and the answers go on backup slides | fde | Both |  |
 
 ## Evaluating OCR, speech and extraction
