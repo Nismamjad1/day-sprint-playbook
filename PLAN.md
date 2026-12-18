@@ -86,7 +86,7 @@ There are 30 custom skills. The 17 marked “Yes” get written the night before
 
 | # | Skill | Phase | What it does | Subagent | Owner | Night before |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `git-guardrails` | 0 | Shows every commit, merge, push, rebase, reset or conflict fix and waits for a yes. Reviews report findings only. Enforced by ask and deny rules in `.claude/settings.json` | builder | A | Yes |
+| 1 | `git-guardrails` | 0 | Shows every commit, merge, push, rebase, reset or conflict fix and waits for a yes. Reviews report findings only. Enforced by ask and deny rules in `.claude/settings.json` plus a hook. Ready to copy from [`starter-kit/`](starter-kit/) | builder | A | Yes |
 | 2 | `similar-analysis` | 0 | Finds 2 or 3 similar public datasets and the analyses usually run on them. Practice the night before only | value | B |  |
 | 3 | `data-room-inventory` | 1 | Lists every file with its hash, reads the data dictionary, tags each file by bucket (record, log, document) and lifecycle stage, loads tables into DuckDB read-only, and checks for anonymisation side effects | data-process | A | Yes |
 | 4 | `data-profiler` | 1 | Keys, nulls, duplicates, dates, joins and tie-outs. Handles French ledger quirks: net vs gross amounts, credit notes, matching codes, Latin-1 encoding, `;` separators. Bad rows go to quarantine | data-process | A | Yes |
@@ -229,6 +229,7 @@ One MCP is core, and everything else is a library or a command-line tool. Every 
 | Item | Decision | Why |
 | --- | --- | --- |
 | DuckDB MCP, read-only on client data | **Keep, core** | SQL over every export without loading files into the chat. Read-only matches step M1 of the scorecard. Keep a separate writable `work.duckdb` for quarantine and outputs |
+| Neo4j or another graph database | **Skip, use DuckDB instead** | Relations live in DuckDB as the `obj` and `link` tables, and a chain like client → holding → fund → capital call is one recursive SQL query. Neo4j only pays off for long chains (4+ hops) when someone already knows Cypher, and it adds a server, a second copy of the data and a load step. For the pitch picture, draw the `link` table with a Python graph library. If time is short, plain SQL joins plus the identity crosswalk are enough, with `obj` and `link` as views on top |
 | `ops_mcp` (FastMCP, stdio) | **Optional, after 15:30** | A thin wrapper over the same Python tool module the LangGraph agent uses. Worth it only for the slide “the same tools work from any client” |
 | GitHub MCP, Playwright MCP, memory MCP | **Skip** | The `git` and `gh` command-line tools, a screen recorder and DuckDB views do the same jobs |
 | A sales or CRM MCP | **Only if** the bottleneck is lead handling | Matches the deck’s lead-capacity KPI |
@@ -285,6 +286,7 @@ Stop by midnight. Anything not working by then gets cut, not fixed.
 - [ ] `.claude/settings.json`: ask rules for git, deny force-push, deny reading `.env`, editing `data/`, `curl`, `wget` and WebFetch, bypass mode off
 - [ ] A spend limit set in the Console, and the Claude Code plan checked for two people for 12 hours
 - [ ] Install the official skills
+- [ ] Copy `starter-kit/.claude/` into the project repo (git guardrails skill, settings and hook), then check the rules with `/permissions`
 
 **A**
 
