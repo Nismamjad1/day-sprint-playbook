@@ -1,0 +1,8 @@
+task,role,minutes_low,minutes_high,volume_per_year,workflow,source
+Capital call processing,Analyste,45,60,261,CAPITAL_CALL,"interview entretien_analyste#3 says 40-50 min; event log median 60 min (outputs/touch_time.csv); volume = cases in the log"
+Partner sign-off on wires,Associé,3,6,120,CAPITAL_CALL,"event log Validation durations; 120 Partner approvals in the log"
+Quarterly report consolidation,Analyste,255,504,48,QUARTERLY_REPORT,"event log p10-p90 touch time per case; 12 families x 4 quarters"
+Quarterly report review and writing,Conseiller,165,281,48,QUARTERLY_REPORT,"event log p10-p90; interview entretien_conseiller#4 says about 2 h of writing"
+KYC renewal,Conformité,38,57,26,KYC_RENEWAL,"event log p10-p90"
+KYC register check,Conformité,30,30,47,KYC_RENEWAL,"interview entretien_conformite#4: half an hour each week"
+Fee reconciliation,Analyste,208,287,12,FEE_RECON,"event log p10-p90; monthly"

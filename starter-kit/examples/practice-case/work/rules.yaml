@@ -1,0 +1,71 @@
+# Stated rules from the interviews, each written once in SQL.
+# Tables = file names in data/ without the leading number (07_wire_transfers.csv -> wire_transfers).
+rules:
+  - id: R1
+    stated: "Tout virement au-dessus de 50 000 euros passe par un associé. Sans exception."
+    said_by: "Associé"
+    source: "outputs/transcripts/entretien_associe.json#5"
+    scope_sql: "SELECT * FROM wire_transfers WHERE amount_eur > 50000"
+    violation_sql: |
+      SELECT * FROM wire_transfers
+      WHERE amount_eur > 50000 AND approver_role <> 'Associé'
+    eur_column: amount_eur
+    case_column: case_id
+    group_by: approver_role
+    question: "The rule is a Partner for every wire above 50k. Nine were signed by a senior analyst, all in the last days of a quarter. Is there a delegation for quarter-end that we can't see in the data?"
+
+  - id: R2
+    stated: "Pour un nouvel IBAN, on rappelle toujours le fonds avant de payer."
+    said_by: "Analyste"
+    source: "outputs/transcripts/entretien_analyste.json#6"
+    scope_sql: "SELECT * FROM wire_transfers WHERE iban_is_new"
+    violation_sql: "SELECT * FROM wire_transfers WHERE iban_is_new AND callback_done IS NOT TRUE"
+    eur_column: amount_eur
+    case_column: case_id
+    question: "Two payments went to a new IBAN with no call-back recorded. Was the call made and not logged, or skipped?"
+
+  - id: R3
+    stated: "On ne paie jamais un appel si le KYC de l'entité est expiré."
+    said_by: "Conformité"
+    source: "outputs/transcripts/entretien_conformite.json#2"
+    scope_sql: "SELECT * FROM wire_transfers"
+    violation_sql: "SELECT * FROM wire_transfers WHERE kyc_status_at_payment = 'EXPIRED'"
+    eur_column: amount_eur
+    case_column: case_id
+
+  - id: D1
+    kind: claim
+    stated: "Le fichier Excel n'est pas toujours à jour, on oublie de noter certains appels payés."
+    said_by: "Analyste"
+    source: "outputs/transcripts/entretien_analyste.json#8"
+    scope_sql: "SELECT DISTINCT case_id FROM ops_event_log WHERE activity_step = 'Exécution virement'"
+    violation_sql: |
+      SELECT w.* FROM wire_transfers w
+      WHERE NOT EXISTS (SELECT 1 FROM ops_event_log e
+                        WHERE e.case_id = w.case_id AND e.activity_step = 'Mise à jour suivi')
+    eur_column: amount_eur
+    case_column: case_id
+    question: "These paid calls never reached the Excel tracker, so 'unfunded' is overstated by this amount. Which file does the team trust when a new call arrives?"
+
+  - id: B1
+    stated: "Blocker: KYC expired, the call waits for the client"
+    said_by: "Conformité"
+    source: "outputs/transcripts/entretien_conformite.json#3"
+    violation_sql: "SELECT DISTINCT case_id FROM ops_event_log WHERE activity_step = 'Relance KYC'"
+    case_column: case_id
+
+  - id: B2
+    stated: "Blocker: the entity has accounts at three banks (three portals to check)"
+    said_by: "Analyste"
+    source: "outputs/transcripts/entretien_analyste.json#4"
+    violation_sql: |
+      SELECT DISTINCT w.case_id FROM wire_transfers w
+      JOIN (SELECT entity_id FROM bank_cash_and_liabilities GROUP BY entity_id HAVING COUNT(*) >= 3) b USING (entity_id)
+    case_column: case_id
+
+  - id: B3
+    stated: "Blocker: wire above 50k waits for a Partner"
+    said_by: "Associé"
+    source: "outputs/transcripts/entretien_associe.json#6"
+    violation_sql: "SELECT case_id FROM wire_transfers WHERE amount_eur > 50000"
+    case_column: case_id

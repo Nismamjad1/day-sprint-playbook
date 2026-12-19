@@ -66,7 +66,7 @@ Work on the step that holds back the most money, where the data proves the probl
 4. **Mine the process,** Celonis-style and object-centric: one event can touch an invoice, a PO and a supplier at once. Report median and p90 throughput, waiting time, variants, rework loops and handoffs, on French business days. A variant with fewer than 30 cases is never called a bottleneck. The bottleneck is the step with the highest median wait × volume. *`process-miner`*
 5. **Check for leakage with rules:** duplicates that were paid and never credited back, missing POs, 3-way-match variances, unbilled work, and outliers in amounts and durations. *`anomaly-scan`*
 6. **Measure cost-to-serve** per client or project, but only if hours carry a client code. **Measure flow efficiency** only if events have start and end times. Otherwise take working time from interviews and say so.
-7. **Triangulate.** A bottleneck counts only with a quote, a number and €. Where an interview and the logs disagree, write a “conflict card” and take it to the CEO before 11:30. *`process-mapper`*
+7. **Triangulate.** A bottleneck counts only with a quote, a number and €. Where an interview and the logs disagree, write a “conflict card” and take it to the CEO before 11:30. *`blocker-correlator`* (built; it covers the conflict-card part of `process-mapper`)
 8. **Apply the Theory of Constraints.** Automating a step that isn’t the constraint saves nothing end to end.
 9. **Score with the five levers below and pick.** *`use-case-ranker`*
 

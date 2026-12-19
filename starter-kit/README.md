@@ -28,7 +28,12 @@ Files to copy into the project folder the night before.
     agent-spec/                     the three levels + action_type guardrail table, with a checker
     pitch-builder/                  3-minute outline, checks every slide number against claims.csv
 requirements.txt                    Python packages for the skills
+BOTTLENECK_RUNBOOK.md               09:00-11:30, the order of skills and queries to find the bottleneck
+EDGE_CHECKLIST.md                   8 things that set a team apart, how to do each, which skill
+examples/practice-case/             fictional data room + answer key to rehearse the runbook (bash run_dry_run.sh)
 ```
+
+**Rehearse first:** `cd examples/practice-case && bash run_dry_run.sh` runs the whole runbook on fictional data in about a minute. Compare with its [answer key](examples/practice-case/README.md).
 
 | Skill | When | Tested with |
 | --- | --- | --- |
@@ -43,7 +48,7 @@ requirements.txt                    Python packages for the skills
 | `ocr-eval` | After a first extraction run | `selftest.py`: 10 fake documents with known errors, an accepted injection, cost log |
 | `use-case-ranker` | 10:30-11:00 | Two example candidates, base case checked by hand |
 | `agent-spec` | 11:00-11:30 | The capital call example passes; a broken spec gives 5 errors |
-| `pitch-builder` | 17:15 | A Markdown pitch and a .pptx, with untraced numbers caught |
+| `pitch-builder` | 17:15 | `selftest.py`: rounding, % as share, units must agree ("1 document" never matches a 0.92 share), no-claim lines |
 
 Run every self-test in one go:
 

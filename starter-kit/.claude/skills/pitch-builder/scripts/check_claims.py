@@ -7,7 +7,8 @@ Usage:
 
 Checks numbers that carry a unit (€, k€, %, minutes, hours, days, months, cases...).
 A number matches a claim when they agree to the precision shown on the slide
-(€15k matches 14,639; €14,600 does not match 14,100).
+(€15k matches 14,639; €14,600 does not match 14,100) and the units agree
+(€ needs a claim in EUR, % a share or %, "hours" a claim in hours...). A claim with no unit matches any.
 Add <!-- no-claim --> to a line to skip it. Exits 1 if any number is untraced.
 """
 import argparse
@@ -59,6 +60,23 @@ def read_text(path):
     return p.read_text(encoding="utf-8").splitlines()
 
 
+KINDS = [("money", r"€|\beur|euro"), ("share", r"%|share|percent|pct"), ("hours", r"\bh\b|hour|heure"),
+         ("minutes", r"\bmin"), ("days", r"day|jour"), ("months", r"month|mois"), ("weeks", r"week|semaine"),
+         ("count", r"case|call|invoice|facture|document|page|row|people|staff|fte|transition|event|task|"
+                   r"payment|wire|notice|\bx\b")]
+
+
+def kind(text):
+    """Unit family of a slide number or a claims.csv unit; None when unknown."""
+    t = (text or "").lower()
+    if not t.strip():
+        return None
+    for name, pat in KINDS:
+        if re.search(pat, t):
+            return name
+    return None
+
+
 def load_claims(path):
     claims = []
     with open(path, newline="", encoding="utf-8") as f:
@@ -99,12 +117,23 @@ def main():
                 continue
             # (value, precision shown): a percentage may be stored as 67 or as 0.67
             candidates = [(value, unit)] + ([(value / 100, unit / 100)] if "%" in shown else [])
-            match = next((cid for cid, cval, _ in claims for v, u in candidates
-                          if abs(v - cval) <= max(u / 2, 0.005 * abs(cval))), None)
+            same_value = [(cid, row) for cid, cval, row in claims for v, u in candidates
+                          if abs(v - cval) <= max(u / 2, 0.005 * abs(cval))]
+            want = kind(shown.replace(num_text, " "))
+            fits = [(cid, row) for cid, row in same_value if want is None or kind(row.get("unit")) in (want, None)]
+            # several claims can share a value: prefer the one whose id and label share most words with the line
+            words = set(re.findall(r"[a-zà-ÿ]{4,}", line.lower()))
+            fits.sort(key=lambda c: -len(words & set(re.findall(r"[a-zà-ÿ]{4,}",
+                                                                   (c[0] + " " + c[1].get("label", "")).lower().replace("_", " ")))))
+            match = fits[0][0] if fits else None
+            note = None
+            if match is None and same_value:
+                note = f"same value as {same_value[0][0]} but the unit differs ({same_value[0][1].get('unit')})"
             untraced += match is None
-            rows.append((n, shown, match))
-    for n, shown, match in rows:
-        print(f"{'OK      ' if match else 'UNTRACED'} line {n:<4} {shown:<18} {match or 'add it to claims.csv or remove it'}")
+            rows.append((n, shown, match, note))
+    for n, shown, match, note in rows:
+        print(f"{'OK      ' if match else 'UNTRACED'} line {n:<4} {shown:<18} "
+              f"{match or note or 'add it to claims.csv or remove it'}")
     print(f"\n{len(rows) - untraced}/{len(rows)} numbers traced to {args.claims}.")
     sys.exit(1 if untraced else 0)
 
