@@ -6,3 +6,5 @@ claims.csv
 work/labels.csv
 work/notice_commitments.csv
 work/funds.csv
+work/masked/
+work/.pii_key

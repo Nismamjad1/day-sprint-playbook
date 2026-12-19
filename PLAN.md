@@ -119,7 +119,7 @@ Most ontologies only describe things. Palantir’s idea is that an ontology also
 
 ## Master list of skills
 
-Built and tested in [`starter-kit/`](starter-kit/): `git-guardrails`, `data-profiler`, `transcribe-interviews`, `interview-to-table`, `process-miner`, `value-stream-diagnostic`, `blocker-correlator`, `anomaly-scan`, `doc-extractor`, `ocr-eval`, `use-case-ranker`, `agent-spec` and `pitch-builder`.
+Built and tested in [`starter-kit/`](starter-kit/) (19 skills, each with a self-test): `git-guardrails`, `data-room-inventory`, `data-profiler`, `pii-guard`, `transcribe-interviews`, `interview-to-table`, `doc-extractor`, `process-miner`, `value-stream-diagnostic`, `blocker-correlator`, `anomaly-scan`, `context-graph`, `semantic-rules`, `use-case-ranker`, `agent-spec`, `ocr-eval`, `eval-guardrails`, `demo-kit` and `pitch-builder`. The one “Yes” skill not built as a skill is `approval-and-log`: it is the agent itself, built on the day, and the practice case has a reference agent (`examples/practice-case/agent/run.py`) that shows the shape. The prompts that call these skills, with checks and fallbacks, are in [`starter-kit/PROMPTS.md`](starter-kit/PROMPTS.md).
 
 There are 30 custom skills. The 17 marked “Yes” get written the night before, and the rest are short prompts written on the day if needed. Official skills to install: `xlsx`, `pdf`, `docx`, `pptx`, `mcp-builder`, `skill-creator`.
 
@@ -226,16 +226,16 @@ Every page is cached by its hash, so re-runs cost nothing. The `ocr-eval` result
 
 ## Subagents: 10 roles in 6 files
 
-All 10 roles are covered, but they run as 6 subagent files. Ten separate agents means more handoffs and hits usage limits faster for a team of two (the deck’s “no swarms” rule). Subagents run on Sonnet or Haiku, and Opus is kept for the main session.
+All 10 roles are covered, but they run as 6 subagent files, ready in [`starter-kit/.claude/agents/`](starter-kit/.claude/agents/). Ten separate agents means more handoffs and hits usage limits faster for a team of two (the deck’s “no swarms” rule). Subagents run on Sonnet, and Opus is kept for the main session. Each one has Write so it can save its own output file; the deny rules still block `data/`, `.env` and the web, and only `builder` has Edit.
 
 | File | Roles it covers | Owner | Phases | Skills | MCP | Model | Tools allowed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `data-process` | Data Analyst, Process Mining, Ontology Engineer | A | 1–2 | 3, 4, 11, 12, 16, 17, 18 | DuckDB | sonnet | Read, Bash, Glob, Grep |
-| `perception` | Document Intelligence, the transcript side of Business Analyst | B | 1, 3 | 7, 8, 9, 10, 23, plus `pdf`, `docx` | DuckDB | haiku | Read, Bash, Glob |
-| `value` | Financial Analyst, Data Scientist, the diagnostic side of Business Analyst | B | 1–2 | 2, 13, 14, 15, 19, plus `xlsx` | DuckDB | sonnet | Read, Bash, Glob, Grep |
-| `builder` | Agent Developer | A | 0, 3 | 1, 21, 22, plus `mcp-builder` | DuckDB | sonnet | Read, Edit, Write, Bash (the only one that edits code) |
-| `eval-security` | Security and Evaluation | B | 1, 3 | 5, 24, 25, 26, 27 | DuckDB | sonnet | Read, Bash, Glob |
-| `fde` | FDE, the client-facing side of Business Analyst | Both | 1–2, 4 | 6, 20, 28, 29, 30, plus `pptx` | None | sonnet | Read, Write (outputs only) |
+| `data-process` | Data Analyst, Process Mining, Ontology Engineer | A | 1–2 | 3, 4, 11, 12, 16, 17, 18 | DuckDB | sonnet | Read, Write, Bash, Glob, Grep |
+| `perception` | Document Intelligence, the transcript side of Business Analyst | B | 1, 3 | 7, 8, 9, 10, 23, plus `pdf`, `docx` | DuckDB | sonnet | Read, Write, Bash, Glob |
+| `value` | Financial Analyst, Data Scientist, the diagnostic side of Business Analyst | B | 1–2 | 2, 13, 14, 15, 19, plus `xlsx` | DuckDB | sonnet | Read, Write, Bash, Glob, Grep |
+| `builder` | Agent Developer | A | 0, 3 | 1, 21, 22, plus `mcp-builder` | DuckDB | sonnet | Read, Edit, Write, Bash, Glob, Grep (the only one that edits code) |
+| `eval-security` | Security and Evaluation | B | 1, 3 | 5, 24, 25, 26, 27 | DuckDB | sonnet | Read, Write, Bash, Glob, Grep |
+| `fde` | FDE, the client-facing side of Business Analyst | Both | 1–2, 4 | 6, 20, 28, 29, 30, plus `pptx` | None | sonnet | Read, Write, Bash, Glob, Grep (drafts only) |
 
 Numbers in the Skills column refer to the master list.
 
@@ -251,7 +251,7 @@ Numbers in the Skills column refer to the master list.
 ---
 name: data-process
 description: Inventories, profiles and mines the client data, then builds the context graph. Use first in Phase 1.
-tools: Read, Bash, Glob, Grep
+tools: Read, Write, Bash, Glob, Grep
 model: sonnet
 ---
 You cover the Data Analyst, Process Mining and Ontology Engineer roles.

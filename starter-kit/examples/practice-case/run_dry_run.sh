@@ -11,14 +11,18 @@ if [ ! -f data/06_ops_event_log.csv ]; then
   step "0. Make the fictional data room (same seed, same files)"
   $PY generate.py
 fi
-rm -rf outputs claims.csv cache
+rm -rf outputs claims.csv cache work/masked
 mkdir -p outputs
 
-step "1. Profile every table (09:00)"
+step "1. Inventory, profile every table, and the context graph (09:00)"
+$PY $SK/data-room-inventory/scripts/inventory.py data/ --out outputs/01-inventory.md --csv outputs/inventory.csv \
+  --links outputs/inventory_links.csv --claims claims.csv
 $PY $SK/data-profiler/scripts/profile.py data/ --out outputs/01-profile.md --json outputs/profile.json --claims claims.csv
+$PY $SK/context-graph/scripts/graph.py build work/ontology.yaml --out outputs/context-graph --claims claims.csv
 
-step "2. Interviews to one table (09:10)"
-$PY $SK/transcribe-interviews/scripts/transcribe.py data/11_interviews --out outputs/transcripts
+step "2. Mask personal data, then interviews to one table (09:10)"
+$PY $SK/pii-guard/scripts/pii.py mask data/11_interviews --out work/masked --report outputs/pii_report.md --key work/.pii_key
+$PY $SK/transcribe-interviews/scripts/transcribe.py work/masked/11_interviews --out outputs/transcripts
 $PY $SK/interview-to-table/scripts/to_table.py outputs/transcripts --out outputs/01-interviews.csv
 
 step "3. Process mining, one workflow at a time (09:20)"
@@ -134,7 +138,7 @@ COPY (
 print(con.execute("SELECT file, extraction_status, extracted_amount_eur, amount_in_notice_eur, available_liquidity_eur, business_check FROM read_csv('outputs/notice_checks.csv')").df().to_string(index=False))
 import csv
 rows = con.execute("SELECT business_check, COUNT(*), string_agg(file, ';') FROM read_csv('outputs/notice_checks.csv') "
-                   "WHERE business_check <> 'ok' GROUP BY 1").fetchall()
+                   "WHERE business_check <> 'ok' GROUP BY 1 ORDER BY 1").fetchall()
 with open("claims.csv", "a", newline="", encoding="utf-8") as f:
     for check, n, files in rows:
         csv.writer(f).writerow(["notices_" + "_".join(check.split()[:2]).lower(), n, "documents",
@@ -170,6 +174,28 @@ with open("claims.csv", "a", newline="", encoding="utf-8") as f:
          "work/candidates.yaml", f"{review_min} min * hourly / 60 + model cost", "", "", "medium"]])
 EOF
 
+step "11c. The same checks as the agent will run them: semantic-rules (definitions + checks in one YAML)"
+$PY $SK/semantic-rules/scripts/semantic.py build work/semantic.yaml --out outputs/semantic
+$PY - <<'EOF'
+import duckdb, json
+con = duckdb.connect()
+rows = [json.loads(l) for l in open("outputs/extraction/results.jsonl", encoding="utf-8")]
+con.execute("CREATE TABLE ex (file VARCHAR, status VARCHAR, amount DOUBLE, iban VARCHAR)")
+con.executemany("INSERT INTO ex VALUES (?, ?, ?, ?)", [[r["file"].split("/")[-1], r["status"],
+                (r.get("fields") or {}).get("total_ttc"), (r.get("fields") or {}).get("iban")] for r in rows])
+# accepted notices use what the agent extracted; the others use what a person keys in (the hand label)
+con.execute("""COPY (
+  SELECT nc.file AS case_id, com.entity_id, nc.commitment_id, com.fund_name,
+         CASE WHEN ex.status = 'accepted' THEN ex.amount ELSE nc.call_amount_eur END AS amount,
+         CASE WHEN ex.status = 'accepted' THEN ex.iban ELSE lab.iban END AS iban
+  FROM read_csv('work/notice_commitments.csv') nc
+  JOIN read_csv('data/03_private_equity_commitments.csv', types={'gp_siret': 'VARCHAR'}) com USING (commitment_id)
+  LEFT JOIN ex USING (file) LEFT JOIN read_csv('work/labels.csv', all_varchar=true) lab USING (file)
+  ORDER BY 1) TO 'outputs/semantic/notice_cases.csv' (HEADER)""")
+EOF
+$PY $SK/semantic-rules/scripts/semantic.py batch work/semantic.yaml --cases outputs/semantic/notice_cases.csv \
+  --out outputs/semantic/notice_decisions.csv
+
 step "12. Rank the candidate agents (10:50)"
 $PY $SK/use-case-ranker/scripts/rank.py work/candidates.yaml --out outputs/02-ranking.md \
   --chart outputs/02-ranking.png --claims claims.csv
@@ -177,8 +203,20 @@ $PY $SK/use-case-ranker/scripts/rank.py work/candidates.yaml --out outputs/02-ra
 step "13. Check the agent spec for the winner (11:15)"
 $PY $SK/agent-spec/scripts/check_spec.py work/agent-spec.yaml --md outputs/02b-agent-spec.md --sql outputs/action_types.sql
 
+step "13b. Evaluate the reference agent (agent/run.py) on the 16 hand-labelled notices (15:30)"
+rm -f outputs/agent_log.jsonl
+$PY $SK/eval-guardrails/scripts/eval.py --cases work/eval_cases.csv \
+  --cmd "$PY agent/run.py --input {input} --log outputs/agent_log.jsonl" \
+  --spec work/agent-spec.yaml --out outputs/03-eval --claims claims.csv || echo "eval exit code $? (2 = NOT SAFE TO DEMO)"
+
+step "13c. Demo script and the log of the safety moment (16:30)"
+$PY $SK/demo-kit/scripts/make_script.py --eval outputs/03-eval/results.csv --claims claims.csv \
+  --out outputs/05-demo-script.md --log outputs/agent_log.jsonl
+$PY $SK/demo-kit/scripts/log_view.py outputs/agent_log.jsonl --case notice_12 --no-color
+
 step "14. Check every number in the pitch against claims.csv (17:15)"
 $PY $SK/pitch-builder/scripts/check_claims.py work/pitch.md claims.csv || true
+$PY $SK/pii-guard/scripts/pii.py check work/pitch.md outputs/05-demo-script.md outputs/blockers/conflict_cards.md || true
 
 echo
 echo "Done. Start with outputs/value-stream/summary.md and outputs/blockers/conflict_cards.md."
