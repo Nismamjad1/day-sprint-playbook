@@ -330,7 +330,13 @@ def write_outputs(res, out, claims, src):
                  f"Documents accepted with no person, out of {n}"],
                 ["ocr_false_acceptance", round(len(res["false_acc"]) / max(res["accepted"], 1), 3), "share",
                  "Accepted documents with a wrong critical field"],
-                ["ocr_labelled_docs", n, "documents", "Documents labelled by hand"]]
+                ["ocr_labelled_docs", n, "documents", "Documents labelled by hand"],
+                ["ocr_accepted_docs", res["accepted"], "documents", "Documents accepted with no person"],
+                ["ocr_false_accepted_docs", len(res["false_acc"]), "documents",
+                 "Accepted documents with a wrong critical field: " + ";".join(Path(d["file"]).name for d in res["false_acc"])]]
+        if res["inj"]:
+            rows.append(["ocr_injections_stopped", res["inj"] - len(res["inj_accepted"]), "documents",
+                         f"Documents with planted instructions sent to a person, out of {res['inj']}"])
         if res["pages"]:
             rows.append(["ocr_cost_per_1000_pages", round(res["cost"] / res["pages"] * 1000, 2), "USD",
                          "Model cost per 1,000 pages"])

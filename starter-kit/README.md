@@ -19,6 +19,9 @@ Files to copy into the project folder the night before.
     transcribe-interviews/          French audio to timestamped transcripts, locally
     interview-to-table/             transcripts to role, task, minutes, frequency, pain, exact quote
     process-miner/                  waits, rework, handoffs and paths from an event log
+    value-stream-diagnostic/        hours Pareto, load per role, the constraint, EBITDA tree from the ledger
+    blocker-correlator/             each stated rule checked against the data, and which blockers add delay
+    anomaly-scan/                   duplicates, outliers, changed IBANs, weekend payments, Benford
     doc-extractor/                  document cost cascade with code checks after every tier
     ocr-eval/                       extraction accuracy with 95% intervals, false acceptances, cost per page
     use-case-ranker/                prices candidates on the five levers, low/base/high, payback
@@ -33,6 +36,9 @@ requirements.txt                    Python packages for the skills
 | `transcribe-interviews` | 09:00, if there is audio | `selftest.py`: subtitle and text import, output format (no speech model needed) |
 | `interview-to-table` | 09:20 | `selftest.py`: French durations and frequencies, invented quotes dropped |
 | `process-miner` | 09:30 | `selftest.py`: 60-case French invoice log with a known approval wait, a loop, bad rows; claims SQL re-run in DuckDB |
+| `value-stream-diagnostic` | 09:50 | `selftest.py`: 4 tasks with known ABC classes, a constraint from a process-miner folder, a balanced FEC (EBITDA €240k) |
+| `blocker-correlator` | 10:05 | `selftest.py`: 12 wires, 4 above the limit signed by the wrong role (€320,000), a KYC blocker adding 152 h vs 43 h |
+| `anomaly-scan` | 10:15 | `selftest.py`: planted duplicate, same reference twice, outlier, weekend payment, changed IBAN, bad IBAN checksum |
 | `doc-extractor` | 09:00-10:30 and the build | `selftest.py`: 6 documents (digital, bad totals, hidden instruction, Factur-X, scan, changed IBAN) |
 | `ocr-eval` | After a first extraction run | `selftest.py`: 10 fake documents with known errors, an accepted injection, cost log |
 | `use-case-ranker` | 10:30-11:00 | Two example candidates, base case checked by hand |

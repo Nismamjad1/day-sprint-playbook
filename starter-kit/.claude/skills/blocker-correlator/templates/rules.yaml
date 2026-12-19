@@ -1,0 +1,49 @@
+# Stated rules vs the data. One entry per rule someone states in an interview, a memo or a policy.
+# Table names = file names in data/, lower case, leading numbers dropped (06_ops_event_log.csv -> ops_event_log).
+# Write scope_sql first (rows the rule applies to), then violation_sql (rows that break it).
+rules:
+  - id: R1
+    stated: "Any wire above 50k EUR needs a Managing Partner sign-off"
+    said_by: "Managing Partner"
+    source: "interviews/partner.txt#L14"
+    scope_sql: "SELECT * FROM wires WHERE amount_eur > 50000"
+    violation_sql: |
+      SELECT * FROM wires
+      WHERE amount_eur > 50000 AND coalesce(approver_role, '') <> 'Managing Partner'
+    eur_column: amount_eur
+    case_column: case_id
+    group_by: approver_role
+    question: "Policy says a Partner signs every wire above 50k. Who can approve when no Partner is available at quarter-end?"
+
+  - id: R2
+    stated: "We never pay a new IBAN without a call-back to the fund"
+    said_by: "Operations analyst"
+    source: "interviews/analyst.txt#L31"
+    scope_sql: "SELECT * FROM wires WHERE iban_is_new"
+    violation_sql: "SELECT * FROM wires WHERE iban_is_new AND callback_done IS NOT TRUE"
+    eur_column: amount_eur
+    case_column: case_id
+
+  - id: R3
+    stated: "No invoice is paid without a matching PO and goods receipt"
+    said_by: "CFO"
+    source: "memo.pdf#p2"
+    scope_sql: "SELECT * FROM invoices"
+    violation_sql: |
+      SELECT i.* FROM invoices i
+      LEFT JOIN purchase_orders p ON p.po_number = i.po_number
+      LEFT JOIN receipts r ON r.po_number = i.po_number
+      WHERE p.po_number IS NULL OR r.po_number IS NULL
+         OR abs(i.amount_ht - p.amount_ht) > 0.02 * p.amount_ht
+    eur_column: amount_ht
+    case_column: invoice_id
+
+  - id: B1
+    stated: "Blocker: KYC expired when the case started"
+    said_by: "Compliance"
+    source: "interviews/compliance.txt#L8"
+    scope_sql: "SELECT * FROM cases_start"
+    violation_sql: |
+      SELECT c.case_id FROM cases_start c JOIN kyc k USING (entity_id)
+      WHERE k.kyc_expiry_date < c.started_at
+    case_column: case_id

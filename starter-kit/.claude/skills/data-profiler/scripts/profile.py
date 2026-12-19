@@ -12,6 +12,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -58,6 +59,17 @@ def sniff_delimiter(path, encoding):
     return max(counts, key=counts.get)
 
 
+def looks_like_table(path):
+    """A .txt file is a table only if its first lines share a delimiter (at least 3 columns)."""
+    enc = sniff_encoding(path)
+    head = [line for line in path.read_text(encoding=enc, errors="replace").splitlines()[:10] if line.strip()]
+    if len(head) < 2:
+        return False
+    delim = sniff_delimiter(path, enc)
+    counts = [line.count(delim) for line in head]
+    return counts[0] >= 2 and sum(c == counts[0] for c in counts) >= 0.8 * len(counts)
+
+
 def count_lines(path, encoding):
     with open(path, encoding=encoding, errors="replace") as f:
         return max(sum(1 for line in f if line.strip()) - 1, 0)
@@ -66,7 +78,8 @@ def count_lines(path, encoding):
 def load(con, path, name):
     """Load one file into DuckDB. Returns (load notes, names of the tables created)."""
     ext = path.suffix.lower()
-    notes = {"file": str(path), "sha256": sha256(path), "table": name}
+    rel = os.path.relpath(path)
+    notes = {"file": rel if not rel.startswith("..") else str(path), "sha256": sha256(path), "table": name}
     created = [name]
     if ext in TEXT_EXT:
         enc = sniff_encoding(path)
@@ -260,6 +273,10 @@ def main():
 
     root = Path(args.data_dir).resolve()
     files = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() in TEXT_EXT | EXCEL_EXT | {".parquet"})
+    not_tables = [p for p in files if p.suffix.lower() == ".txt" and not looks_like_table(p)]
+    for p in not_tables:
+        print(f"not a table, skipped: {p.relative_to(root)} (notes or transcript?)", file=sys.stderr)
+    files = [p for p in files if p not in not_tables]
     if not files:
         sys.exit(f"No tables found in {root}")
 

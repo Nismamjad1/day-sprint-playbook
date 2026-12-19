@@ -59,6 +59,9 @@ def main():
     e = pd.Series(pd.to_datetime(["2026-12-21 09:00", "2026-12-18 18:00", "2026-12-28 10:00"]))
     wd = list(mine.workdays(s, e, H))
     check("working days: Fri evening to Mon = 1, same day = 0, 24 to 28 Dec = 1", wd == [1, 0, 1], str(wd))
+    g = mine.guess_columns(pd.DataFrame({"case_id": ["a", "b"], "status": ["DONE", "REWORK"],
+                                         "activity_step": ["x", "y"], "ts": ["2026-01-01", "2026-01-02"]}), {})
+    check("step column beats status column", g["activity"] == "activity_step", str(g))
     t = mine.parse_time(pd.Series(["03/04/2026 14:30", "2026-04-03T14:30:00", "nope"]))
     check("dd/mm/yyyy is read day first", t[0] == pd.Timestamp("2026-04-03 14:30"), str(t[0]))
     check("unreadable date becomes NaT", pd.isna(t[2]))
