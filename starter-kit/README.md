@@ -1,6 +1,13 @@
 # Starter kit
 
-Files to copy into the project repo the night before.
+Files to copy into the project folder the night before.
+
+## How to use
+
+1. Copy `starter-kit/.claude/` and `requirements.txt` into the folder you'll work in (steps under [Install](#install)).
+2. Open Claude Code in that folder. It finds the skills on its own.
+3. Ask in plain words, for example "profile the files in data/", "where do cases wait in the event log?" or "rank these use cases by €". Claude picks the matching skill. You can also name one: "use process-miner on data/events.csv".
+4. Every skill writes to `outputs/` and adds the numbers it measures to `claims.csv`, so each number on a slide can be traced back.
 
 ```
 .claude/
@@ -9,9 +16,13 @@ Files to copy into the project repo the night before.
   skills/
     git-guardrails/                 how Claude asks before changing the codebase
     data-profiler/                  profiles every table read-only, ledger tie-out, join coverage
+    transcribe-interviews/          French audio to timestamped transcripts, locally
+    interview-to-table/             transcripts to role, task, minutes, frequency, pain, exact quote
+    process-miner/                  waits, rework, handoffs and paths from an event log
+    doc-extractor/                  document cost cascade with code checks after every tier
+    ocr-eval/                       extraction accuracy with 95% intervals, false acceptances, cost per page
     use-case-ranker/                prices candidates on the five levers, low/base/high, payback
     agent-spec/                     the three levels + action_type guardrail table, with a checker
-    doc-extractor/                  document cost cascade with code checks after every tier
     pitch-builder/                  3-minute outline, checks every slide number against claims.csv
 requirements.txt                    Python packages for the skills
 ```
@@ -19,10 +30,20 @@ requirements.txt                    Python packages for the skills
 | Skill | When | Tested with |
 | --- | --- | --- |
 | `data-profiler` | 09:00, first thing | French ledger (`;`, comma decimals, one unbalanced entry), Latin-1 invoices with a duplicate, Excel supplier master |
+| `transcribe-interviews` | 09:00, if there is audio | `selftest.py`: subtitle and text import, output format (no speech model needed) |
+| `interview-to-table` | 09:20 | `selftest.py`: French durations and frequencies, invented quotes dropped |
+| `process-miner` | 09:30 | `selftest.py`: 60-case French invoice log with a known approval wait, a loop, bad rows; claims SQL re-run in DuckDB |
+| `doc-extractor` | 09:00-10:30 and the build | `selftest.py`: 6 documents (digital, bad totals, hidden instruction, Factur-X, scan, changed IBAN) |
+| `ocr-eval` | After a first extraction run | `selftest.py`: 10 fake documents with known errors, an accepted injection, cost log |
 | `use-case-ranker` | 10:30-11:00 | Two example candidates, base case checked by hand |
 | `agent-spec` | 11:00-11:30 | The capital call example passes; a broken spec gives 5 errors |
-| `doc-extractor` | 09:00-10:30 and the build | `selftest.py`: 6 documents (digital, bad totals, hidden instruction, Factur-X, scan, changed IBAN) |
 | `pitch-builder` | 17:15 | A Markdown pitch and a .pptx, with untraced numbers caught |
+
+Run every self-test in one go:
+
+```bash
+for t in .claude/skills/*/scripts/selftest.py; do python "$t" | tail -1; done
+```
 
 ## Install
 
@@ -35,6 +56,39 @@ python .claude/skills/doc-extractor/scripts/selftest.py     # should print "all 
 ```
 
 Then open Claude Code in the project and run `/permissions` to check the rules loaded.
+
+## MCP servers (3 tonight)
+
+Run these in the project folder. They are saved for this folder on your laptop only (the default `local` scope), so each teammate runs them once.
+
+**1. DuckDB, read-only.** Claude queries the client tables with SQL. Needs `uv`.
+
+```bash
+mkdir -p work && python -c "import duckdb; duckdb.connect('work/sprint.duckdb').close()"
+claude mcp add duckdb --transport stdio -- uvx mcp-server-motherduck --db-path "$(pwd)/work/sprint.duckdb"
+```
+
+A local file is opened read-only unless you add `--read-write`, so don't. The path must be absolute. Your scripts load data into `work/sprint.duckdb`, and the MCP only reads it. Read-only still lets DuckDB read files on the laptop, which is what you want for `read_csv('data/...')`.
+
+**2. GitHub.** Commits, pull requests and issues. Make a fine-grained personal access token for this one repo only, then:
+
+```bash
+claude mcp add --transport http github https://api.githubcopilot.com/mcp/ -H "Authorization: Bearer $GITHUB_PAT"
+```
+
+Set `GITHUB_PAT` in your terminal first. Don't write the token in a file in the repo. For read-only access use `https://api.githubcopilot.com/mcp/readonly` instead. The git guardrails still ask before commits and merges.
+
+**3. Playwright.** Clicks through the demo app to test it, takes screenshots, records a backup video.
+
+```bash
+claude mcp add playwright -- npx @playwright/mcp@latest --caps=devtools --output-dir outputs/playwright
+```
+
+`--caps=devtools` turns on the video tools. Needs Node.js.
+
+**Check they work:** run `claude mcp list` in the terminal, or type `/mcp` inside Claude Code. All three should show as connected. Then ask "list the tables in DuckDB" as a quick test.
+
+The agent's own safe actions (`ops_mcp`) are built on the day, in the build phase.
 
 ## What it does
 

@@ -11,3 +11,7 @@ python-pptx>=1.0
 # Optional local OCR for doc-extractor tier 2 (pick one):
 # rapidocr-onnxruntime
 # pytesseract   (also needs the tesseract binary with French data)
+# Optional local speech-to-text for transcribe-interviews:
+# faster-whisper
+# Optional faster edit distance for ocr-eval CER/WER:
+# rapidfuzz
