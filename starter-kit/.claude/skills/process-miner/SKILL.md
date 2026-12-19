@@ -15,6 +15,7 @@ python .claude/skills/process-miner/scripts/mine.py data/events.csv \
 ```
 
 - **Columns** are guessed from names like `dossier`, `étape`, `statut`, `date`, `horodatage`, `gestionnaire`. The guess is printed at the top of the summary. If it's wrong, set `--case`, `--activity`, `--time`, `--resource`.
+- **`--where workflow_type=CAPITAL_CALL`:** mine one workflow at a time when the log mixes several.
 - **`--end-activity`:** the step that closes a case. Cases that never reach it are left out of throughput times. Without it, unfinished cases make the process look faster than it is.
 - **No event log?** Build one in DuckDB first. Each dated column of a table is an event, for example invoice `date_reception`, `date_saisie`, `date_validation`, `date_paiement`. Unpivot them to `(case_id, activity, ts)`.
 - **Working days** skip weekends and French public holidays (Easter Monday, Ascension and Whit Monday included). Add `--alsace` for Good Friday and 26 December.

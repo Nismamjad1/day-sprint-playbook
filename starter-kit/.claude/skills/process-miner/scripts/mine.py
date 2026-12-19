@@ -3,7 +3,7 @@
 
 Usage:
     python mine.py data/events.csv [--case COL --activity COL --time COL --resource COL]
-                   [--end-activity "Clôture"] [--out outputs/process] [--claims claims.csv]
+                   [--where workflow_type=CAPITAL_CALL] [--end-activity "Clôture"] [--out outputs/process] [--claims claims.csv]
                    [--min-cases 30] [--alsace]
 
 Input: one row per event (CSV, Excel or Parquet). Columns are guessed from their names
@@ -26,7 +26,8 @@ import numpy as np
 import pandas as pd
 
 CASE_RE = re.compile(r"(case|\bcas\b|dossier|ticket|commande|order|facture|invoice|demande|request|claim|sinistre)", re.I)
-ACT_RE = re.compile(r"(activit|step|[ée]tape|action|event|[ée]v[ée]nement|statut|status|task|t[aâ]che|op[ée]ration)", re.I)
+ACT_RE = re.compile(r"(activit|step|[ée]tape|action|task|t[aâ]che|op[ée]ration|event|[ée]v[ée]nement)", re.I)
+ACT_WEAK_RE = re.compile(r"(statut|status|state|[ée]tat)", re.I)
 TIME_RE = re.compile(r"(timestamp|horodat|date|time|heure|created|cr[ée]{2}|start|d[ée]but)", re.I)
 RES_RE = re.compile(r"(resource|ressource|user|utilisateur|agent|owner|assign|employ|actor|acteur|gestionnaire|"
                     r"op[ée]rateur|team|[ée]quipe|service)", re.I)
@@ -96,10 +97,13 @@ def guess_columns(df, given):
             cols["case"] = named[0]
             used.add(named[0])
     if not cols.get("activity"):
-        named = [c for c in df.columns if ACT_RE.search(str(c)) and c not in used and df[c].nunique() > 1]
-        if named:
-            cols["activity"] = min(named, key=lambda c: df[c].nunique())
-            used.add(cols["activity"])
+        for pattern in (ACT_RE, ACT_WEAK_RE):  # a step name beats a status column
+            named = [c for c in df.columns if pattern.search(str(c)) and c not in used and df[c].nunique() > 1
+                     and not str(c).lower().endswith("_id")]
+            if named:
+                cols["activity"] = named[0]
+                used.add(named[0])
+                break
     if not cols.get("resource"):
         named = [c for c in df.columns if RES_RE.search(str(c)) and c not in used]
         cols["resource"] = named[0] if named else None
@@ -150,8 +154,15 @@ def q90(s):
     return s.quantile(0.9)
 
 
-def load_events(path, given):
+def load_events(path, given, where=None):
     df = read_table(path)
+    if where:
+        col, _, val = where.partition("=")
+        if col not in df.columns:
+            sys.exit(f"--where column {col!r} not found. Columns are: {list(df.columns)}")
+        df = df[df[col].astype(str).str.strip() == val.strip()].reset_index(drop=True)
+        if df.empty:
+            sys.exit(f"No rows where {col} = {val}")
     cols = guess_columns(df, given)
     ev = pd.DataFrame({
         "case_id": df[cols["case"]].astype("string").str.strip(),
@@ -388,10 +399,13 @@ def main():
     ap.add_argument("--claims", help="append headline figures to this claims.csv")
     ap.add_argument("--min-cases", type=int, default=30, help="flag paths and transitions seen fewer times than this")
     ap.add_argument("--alsace", action="store_true", help="add Good Friday and 26 December (Alsace-Moselle)")
+    ap.add_argument("--where", help="keep only rows where COLUMN=VALUE, e.g. workflow_type=CAPITAL_CALL")
     args = ap.parse_args()
 
     given = {"case": args.case, "activity": args.activity, "time": args.time, "resource": args.resource}
-    ev, cols, notes = load_events(args.log, given)
+    ev, cols, notes = load_events(args.log, given, args.where)
+    if args.where:
+        notes.insert(0, f"Only rows where {args.where}.")
     if ev.empty:
         sys.exit("No usable events. " + " ".join(notes))
     holidays = fr_holidays(ev["ts"].min().year, ev["ts"].max().year + 1, args.alsace)
