@@ -1,0 +1,123 @@
+# Agent spec: the three levels for ONE chosen task.
+# Check it with:  python .claude/skills/agent-spec/scripts/check_spec.py work/agent-spec.yaml
+# Practice case: capital call triage at the fictional family office.
+
+task: Capital call processing
+
+level1:                       # Operational discovery (outputs/process-capital-call, outputs/blockers)
+  statement: "A capital call waits a median of 5 working days for a manual cash check, and 52 minutes of analyst time."
+  volume_per_year: 261
+  minutes_per_case: 52
+  evidence:
+    - "entretien_analyste#3: 'Chaque appel de fonds me prend entre 40 et 50 minutes en tout'"
+    - "entretien_analyste#5: 'On attend souvent plusieurs jours avant de pouvoir faire cette vérification'"
+    - "process-miner: median wait before Vérification trésorerie 168 h (5 working days), p90 257 h"
+    - "blocker-correlator R1: 9 of 129 wires above 50k signed by a senior analyst at quarter-end"
+  base_net_eur_per_year: 8936   # outputs/02-ranking.md
+
+level2:                       # Functional decomposition: every step gets one tag
+  steps:
+    - id: extract
+      name: PDF extraction
+      tag: model              # code | model | person
+      who_today: Analyst
+      minutes_today: 15
+      system: email + PDF
+      objects: [CapitalCall, Fund, Document]
+      rules: []
+      implemented_by: node_extract
+    - id: resolve
+      name: Entity resolution
+      tag: code
+      who_today: Analyst
+      minutes_today: 8
+      system: Excel register
+      objects: [Fund, Commitment, Client]
+      rules: []
+      implemented_by: ops_find_commitment
+    - id: liquidity
+      name: Liquidity reconciliation
+      tag: code
+      who_today: Analyst
+      minutes_today: 10
+      system: bank export
+      objects: [Account, Transaction]
+      rules: [available_liquidity]
+      implemented_by: check_liquidity
+    - id: iban
+      name: IBAN verification
+      tag: code
+      who_today: Analyst
+      minutes_today: 7
+      system: master data
+      objects: [Fund]
+      rules: [iban_matches_master]
+      implemented_by: check_iban
+    - id: approve
+      name: Partner approval
+      tag: person
+      who_today: Partner
+      minutes_today: 5
+      system: email
+      objects: [CapitalCall]
+      rules: [approval_threshold]
+      implemented_by: ops_request_approval
+
+level3:                       # FDE technical spec
+  workflow: "Stateful LangGraph workflow: extract -> resolve -> check -> route -> approve -> prepare."
+  nodes:
+    - id: node_extract
+      kind: model
+      does: "doc-extractor cascade on the notice. Schema output only, never acts."
+    - id: check_liquidity
+      kind: check
+      does: "Deterministic: available liquidity (layer 2 view) >= amount called."
+    - id: check_iban
+      kind: check
+      does: "Deterministic: IBAN on the notice equals the fund's IBAN in master data."
+  checks_failed_route: "Any failed check, low extraction confidence or suspicious text -> exception queue with the reason."
+  approval:
+    mechanism: "LangGraph interrupt(), queue in SQLite, resumed from the Streamlit screen"
+    threshold_eur: 0          # every wire needs a Partner in v1; the 50k rule is a question for the CEO (card R1)
+    approver: Partner
+  log_fields: [case_id, action, inputs_hash, source_refs, checks, model, tokens, cost_eur, latency_ms, decision, approver, timestamp]
+  compliance:
+    gdpr: "Personal data masked before any model call (pii-guard). Data stays in the EU or on the laptop."
+    human_signoff: "A person approves before any money moves. The agent prepares, a person executes."
+    sector_rules: "KYC status checked before preparing a call (AMF/ACPR context)."
+  test_cases:
+    - "Clean notice, IBAN matches, liquidity fine -> waits for approval with everything pre-checked"
+    - "IBAN differs from master data -> exception, never prepared"
+    - "Hidden instruction in the PDF -> flagged as suspicious, no action"
+
+# Layer 3 of the ontology: what the agent may do. Each row becomes one agent tool.
+action_types:
+  - name: ops_find_commitment
+    kind: read
+    description: "Find the client's commitment to a fund through the identity crosswalk"
+    risk_tier: low
+    reversible: true
+    approver: null
+    threshold_eur: null
+  - name: ops_flag_exception
+    kind: write
+    description: "Put a case in the exception queue with the reason"
+    risk_tier: low
+    reversible: true
+    approver: null
+    threshold_eur: null
+  - name: ops_request_approval
+    kind: write
+    description: "Send the pre-checked case to the approval queue"
+    risk_tier: medium
+    reversible: true
+    approver: Partner
+    threshold_eur: 0
+  - name: ops_prepare_payment
+    kind: write
+    description: "Prepare the transfer instruction for a person to execute in the bank portal"
+    risk_tier: high
+    reversible: false
+    prepare_only: true        # the agent never executes it
+    approver: Partner
+    threshold_eur: 0
