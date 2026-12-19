@@ -1,0 +1,55 @@
+# Business definitions and checks for the capital-call agent (practice case).
+# python ../../.claude/skills/semantic-rules/scripts/semantic.py build work/semantic.yaml --out outputs/semantic
+
+tables:
+  commitments: data/03_private_equity_commitments.csv
+  cash: data/04_bank_cash_and_liabilities.csv
+  kyc: data/05_compliance_kyc_mifid.csv
+
+metrics:
+  - name: available_liquidity
+    definition: "Cash on all accounts of the entity minus cash set aside for loans"
+    owner: Analyste
+    source: outputs/transcripts/entretien_analyste.json#4 ("je soustrais à la main les montants réservés pour les prêts")
+    sql: |
+      SELECT entity_id, SUM(balance_eur) AS cash_eur, SUM(earmarked_cash_eur) AS earmarked_eur,
+             SUM(balance_eur) - SUM(earmarked_cash_eur) AS available_eur
+      FROM cash GROUP BY entity_id
+
+  - name: fund_master
+    definition: "The IBAN we accept for each fund (whitelist), from the commitment tracker"
+    owner: Analyste
+    source: data/03_private_equity_commitments.csv
+    sql: SELECT DISTINCT fund_name, whitelisted_iban AS iban FROM commitments
+
+checks:
+  - id: kyc_valid
+    description: "The entity's KYC is valid (rule R3: never pay with an expired KYC)"
+    severity: block
+    source: outputs/transcripts/entretien_conformite.json#2
+    sql: SELECT entity_id, kyc_status, kyc_expiry_date FROM kyc WHERE entity_id = $entity_id AND kyc_status <> 'VALID'
+    example: {entity_id: "ENT-01-H1"}
+
+  - id: within_unfunded
+    description: "The call is not above what is left to call on the commitment"
+    severity: block
+    sql: |
+      SELECT commitment_id, unfunded_eur FROM commitments
+      WHERE commitment_id = $commitment_id AND (unfunded_eur <= 0 OR $amount > unfunded_eur)
+
+  - id: enough_cash
+    description: "Enough cash after the money set aside for loans"
+    severity: person
+    sql: SELECT entity_id, available_eur FROM available_liquidity WHERE entity_id = $entity_id AND $amount > available_eur
+
+  - id: iban_whitelisted
+    description: "The IBAN on the notice is the fund's whitelisted IBAN (rule R2: call back for a new IBAN)"
+    severity: person
+    source: outputs/transcripts/entretien_analyste.json#6
+    sql: SELECT fund_name, iban FROM fund_master WHERE fund_name = $fund_name AND iban <> replace($iban, ' ', '')
+
+  - id: partner_signs
+    description: "Above 50 000 euros a Partner signs (rule R1). The agent always routes to a Partner in v1."
+    severity: warn
+    source: outputs/transcripts/entretien_associe.json#5
+    sql: SELECT $amount AS amount WHERE $amount > 50000

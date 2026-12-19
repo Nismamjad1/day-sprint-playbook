@@ -1,0 +1,43 @@
+# Business definitions and checks for ONE agent. Copy to work/semantic.yaml and edit.
+# Check it:  python .claude/skills/semantic-rules/scripts/semantic.py build work/semantic.yaml
+# Every definition names who gave it (owner) and where (source). Ask them to confirm before 11:30.
+
+tables:                              # name: path, read-only
+  suppliers: data/suppliers.csv
+  invoices: data/invoices.csv
+  ledger: data/FEC.txt
+
+metrics:                             # each becomes a view other SQL can use by name
+  - name: supplier_master
+    definition: "One row per supplier with the IBAN we pay"
+    owner: Accounting (interview comptable#3)
+    source: data/suppliers.csv
+    sql: SELECT supplier_id, name, iban FROM suppliers
+
+  - name: open_payables
+    definition: "What we still owe each supplier: credit minus debit on 401 accounts"
+    owner: Accounting
+    source: FEC class 401
+    sql: |
+      SELECT CompAuxNum AS supplier_id,
+             SUM(CAST(REPLACE(Credit, ',', '.') AS DOUBLE)) - SUM(CAST(REPLACE(Debit, ',', '.') AS DOUBLE)) AS open_eur
+      FROM ledger WHERE CompteNum LIKE '401%' GROUP BY 1
+
+checks:                              # the SQL returns rows when the check FAILS
+  - id: supplier_known
+    description: "The supplier exists in master data"
+    severity: block                  # block | person | warn
+    sql: SELECT $supplier_id AS supplier_id WHERE $supplier_id NOT IN (SELECT supplier_id FROM supplier_master)
+    example: {supplier_id: "S001"}
+
+  - id: iban_matches_master
+    description: "The IBAN on the invoice is the one in master data"
+    severity: person
+    sql: SELECT supplier_id, iban FROM supplier_master WHERE supplier_id = $supplier_id AND iban <> $iban
+
+  - id: not_already_paid
+    description: "No invoice with the same number and amount for this supplier"
+    severity: block
+    sql: |
+      SELECT invoice_number FROM invoices
+      WHERE supplier_id = $supplier_id AND invoice_number = $invoice_number AND amount_eur = $amount

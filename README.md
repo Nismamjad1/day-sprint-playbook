@@ -6,6 +6,8 @@ A phased plan for a two-person team that has one day (09:00–21:00) to understa
 
 **Detailed plan:** the agents, skills, MCPs, bottleneck method, ontology and evaluation are in [PLAN.md](PLAN.md).
 
+**On the day:** the ready-to-copy skills and subagents are in [starter-kit/](starter-kit/). Follow [PROMPTS.md](starter-kit/PROMPTS.md) step by step; each step says what a good result looks like and how to check it in 2 minutes. Rehearse once on the [practice case](starter-kit/examples/practice-case/) first.
+
 ---
 
 ## Roles

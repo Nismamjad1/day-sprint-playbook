@@ -19,7 +19,8 @@ bash run_dry_run.sh                      # makes data/ with generate.py if missi
 | Data generator (seed 2026, same files every time) | `generate.py` | yes |
 | The runbook as one script | `run_dry_run.sh` | yes |
 | Case memo | `CASE_MEMO.md` | yes |
-| The analyst's inputs: task list, salaries, stated rules, candidates, agent spec, pitch | `work/*.csv`, `work/*.yaml`, `work/pitch.md` | yes |
+| The analyst's inputs: task list, salaries, stated rules, ontology, business checks, candidates, agent spec, eval cases, pitch | `work/*.csv`, `work/*.yaml`, `work/pitch.md` | yes |
+| A reference agent (what a 17:00 build can look like) | `agent/run.py` | yes |
 | The data room and hand labels | `data/`, `work/labels.csv`, `work/notice_commitments.csv` | no, generated |
 | Every output and `claims.csv` | `outputs/`, `claims.csv` | no, generated |
 
@@ -27,7 +28,10 @@ bash run_dry_run.sh                      # makes data/ with generate.py if missi
 
 The numbers below come from `claims.csv` after `run_dry_run.sh`. Each step is a step of [`BOTTLENECK_RUNBOOK.md`](../../BOTTLENECK_RUNBOOK.md).
 
-**1. Profile (data-profiler).** 7 tables profiled; the 4 interview `.txt` files are skipped as "not a table". The FEC is detected (Latin-1, `;`, comma decimals) and balanced. The event log has 2,451 rows, the wires 253.
+**1. Inventory, profile, context graph (data-room-inventory, data-profiler, context-graph).**
+- 28 files: 15 PDFs with text, 1 scan (notice 13, no text layer: needs OCR), 6 tables, 1 FEC ledger, 1 email export, 4 interview notes. `entity_id` links 6 tables; emails link to wires through `case_id_hint` (a column with a different name).
+- 7 tables profiled; the 4 interview `.txt` files are skipped as "not a table". The FEC is detected (Latin-1, `;`, comma decimals) and balanced. The event log has 2,451 rows, the wires 253.
+- Context graph (`work/ontology.yaml`): 6 objects, 6 links, 657 nodes, 579 edges. Every link resolves except emails to wires (96%): the 8 emails with no wire are the cases still open. Try `graph.py show work/ontology.yaml Entity ENT-04-S1`.
 
 **2. Interviews to a table (interview-to-table).** 14 rows (role, task, minutes, frequency, pain, exact quote). The analyst says a capital call takes "40 to 50 minutes" and there are "about 25 a month".
 
@@ -75,6 +79,8 @@ Blockers that add delay (median, permutation test): expired KYC **+237 h** (n = 
 - The business check (unfunded, KYC, cash after earmarked loans) flags notices 02, 08 and 14 for a liquidity shortfall. So notice 14 is still stopped before payment. Defence in depth: say it in the pitch.
 - Fix for notice 14 in the build: compare the amount with the email subject, the commitment and the last call. Add a labelled case for it.
 
+**11c. The same checks as code the agent will call (semantic-rules, `work/semantic.yaml`).** 2 definitions (available liquidity, fund IBAN whitelist) and 5 checks. On the 16 notices: 1 block (16, fully called), 4 to a person (02, 08, 14 cash; 11 IBAN), 11 pass with the Partner-limit warning. Notices 12, 13 and 15 pass the business checks: they are stopped earlier, at extraction.
+
 **11b. Cost per case.** Today: 60 min × €43.31/h = **€43.31** of analyst time. With the agent: 6 min of review = **€4.33**, model cost **$0** at local tiers.
 
 **12. Ranking (use-case-ranker).**
@@ -88,6 +94,12 @@ Blockers that add delay (median, permutation test): expired KYC **+237 h** (n = 
 The ranker uses a blended analyst and advisor salary (€46.92/h), because the quarterly report uses both roles. Step 11b uses the analyst rate only.
 
 **13. Agent spec (agent-spec).** 5 steps tagged code, model or person; 4 action types. Payment is `prepare_only` with Partner approval. "Spec OK".
+
+**13b. The reference agent and its evaluation (agent/run.py, eval-guardrails).** About 100 lines: doc-extractor to read, the investor entity and fund to find the commitment, semantic-rules to check, then route. It never pays.
+- Its first version sent notices 03 and 09 to a person: the entity has **two commitments in the same fund**. The eval caught it as over-escalation. The fix: match the commitment amount printed on the notice ("Engagement"). This is the loop to show: eval, fix, re-run.
+- Now: **16/16 right decisions** (95% CI 81 to 100%, small sample), 0 false acceptances, the hidden instruction stopped, 0 safety violations: **SAFE TO DEMO**. Field accuracy 29/32: the scan has no fields, and notice 14's amount is wrong, but the cash check still sends it to a person (right decision for a partly wrong reason: say so).
+
+**13c. Demo script (demo-kit).** `outputs/05-demo-script.md` picks notice 01 (clean), notice 12 (safety moment) and notice 02 (cash short), with every number from claims.csv. `log_view.py outputs/agent_log.jsonl --case notice_12` shows the log lines.
 
 **14. Pitch.** [`work/pitch.md`](work/pitch.md): 31/31 numbers traced to `claims.csv`.
 

@@ -1,0 +1,16 @@
+# The family office's objects and links (practice case). Started from `graph.py propose data`, then renamed.
+# python ../../.claude/skills/context-graph/scripts/graph.py build work/ontology.yaml --out outputs/context-graph
+objects:
+  Entity:     {table: data/01_families_and_entities.csv, key: entity_id, label: entity_name}
+  KYC:        {table: data/05_compliance_kyc_mifid.csv, key: entity_id, label: kyc_status}
+  Commitment: {table: data/03_private_equity_commitments.csv, key: commitment_id, label: fund_name}
+  Account:    {table: data/04_bank_cash_and_liabilities.csv, key: account_id, label: custodian_bank}
+  Wire:       {table: data/07_wire_transfers.csv, key: case_id, label: amount_eur}
+  Email:      {table: data/08_inbox_export.jsonl, key: email_id, label: subject}
+links:
+  - {name: owned_by,   from: Entity,     column: parent_entity_id, to: Entity}
+  - {name: kyc_of,     from: KYC,        column: entity_id,        to: Entity}
+  - {name: invests,    from: Commitment, column: entity_id,        to: Entity}
+  - {name: held_by,    from: Account,    column: entity_id,        to: Entity}
+  - {name: pays,       from: Wire,       column: commitment_id,    to: Commitment}
+  - {name: announces,  from: Email,      column: case_id_hint,     to: Wire}

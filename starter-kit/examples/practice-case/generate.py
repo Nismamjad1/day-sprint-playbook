@@ -446,6 +446,7 @@ Conseiller: Je reçois une consolidation Excel de l'analyste, je la relis, et so
 Conseiller: Alors je renvoie le fichier, et on fait deux ou trois allers-retours avant que ce soit bon.
 Conseiller: La rédaction du rapport me prend environ 2 heures par famille, chaque trimestre.
 Conseiller: Pour savoir si une holding peut payer un appel, je dois demander au middle office et attendre.
+Conseiller: La semaine dernière, Mme Lefèvre m'a rappelé deux fois au 06 12 34 56 78 pour savoir où en était son rapport, écrivez-lui à claire.lefevre@example.com.
 """,
     "entretien_conformite.txt": """Intervieweur: Quel est votre rôle dans les appels de fonds ?
 Conformité: On ne paie jamais un appel si le KYC de l'entité est expiré. C'est une règle LCB-FT.

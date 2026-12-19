@@ -13,9 +13,13 @@ Files to copy into the project folder the night before.
 .claude/
   settings.json                     ask and deny rules, bypass mode off, hook registration
   hooks/git-guard.py                catches git and GitHub commands the rules miss
+  agents/                           6 subagents: data-process, perception, value, builder, eval-security, fde
   skills/
     git-guardrails/                 how Claude asks before changing the codebase
+    data-room-inventory/            every file in data/, its kind, stream, duplicates, and what links to what
     data-profiler/                  profiles every table read-only, ledger tie-out, join coverage
+    context-graph/                  business objects and links, % of links that resolve, one case's context
+    pii-guard/                      masks French personal data with stable tokens, checks outputs and the pitch
     transcribe-interviews/          French audio to timestamped transcripts, locally
     interview-to-table/             transcripts to role, task, minutes, frequency, pain, exact quote
     process-miner/                  waits, rework, handoffs and paths from an event log
@@ -26,28 +30,49 @@ Files to copy into the project folder the night before.
     ocr-eval/                       extraction accuracy with 95% intervals, false acceptances, cost per page
     use-case-ranker/                prices candidates on the five levers, low/base/high, payback
     agent-spec/                     the three levels + action_type guardrail table, with a checker
+    semantic-rules/                 business definitions and checks in one YAML; pass, person or block
+    eval-guardrails/                runs the agent on labelled cases, safety checks, SAFE TO DEMO or not
+    demo-kit/                       timed demo script from the eval results, readable audit log
     pitch-builder/                  3-minute outline, checks every slide number against claims.csv
 requirements.txt                    Python packages for the skills
+PROMPTS.md                          the 8 prompts for the day, each with what good looks like, a 2-minute check, red flags, a fallback
 BOTTLENECK_RUNBOOK.md               09:00-11:30, the order of skills and queries to find the bottleneck
 EDGE_CHECKLIST.md                   8 things that set a team apart, how to do each, which skill
 examples/practice-case/             fictional data room + answer key to rehearse the runbook (bash run_dry_run.sh)
 ```
 
+**Subagents.** Each one has a job, a time slot, its skills and the same rules (never edit `data/`, cite file and row for every number, write numbers to `claims.csv`, no web). Only `builder` edits code. Call one by name: "use the data-process subagent to inventory data/". [PROMPTS.md](PROMPTS.md) has the full prompt for each step.
+
+| Subagent | When | Skills |
+| --- | --- | --- |
+| `data-process` | 09:00-10:15 | data-room-inventory, data-profiler, process-miner, blocker-correlator, context-graph, semantic-rules |
+| `perception` | 09:00-10:30, build | transcribe-interviews, interview-to-table, doc-extractor, pii-guard |
+| `value` | 09:50-11:00 | value-stream-diagnostic, anomaly-scan, use-case-ranker |
+| `eval-security` | 10:35, 15:30 | ocr-eval, eval-guardrails, pii-guard |
+| `builder` | 11:30-17:00 | agent-spec, doc-extractor, semantic-rules, git-guardrails (shows the diff before every commit) |
+| `fde` | 11:30, 16:30 | demo-kit, pitch-builder |
+
 **Rehearse first:** `cd examples/practice-case && bash run_dry_run.sh` runs the whole runbook on fictional data in about a minute. Compare with its [answer key](examples/practice-case/README.md).
 
 | Skill | When | Tested with |
 | --- | --- | --- |
+| `data-room-inventory` | 09:00, first of all | `selftest.py`: mixed room (CSV, FEC, Excel, PDF, scan, audio, emails), a duplicate file, ID overlap links, the hub key |
 | `data-profiler` | 09:00, first thing | French ledger (`;`, comma decimals, one unbalanced entry), Latin-1 invoices with a duplicate, Excel supplier master |
 | `transcribe-interviews` | 09:00, if there is audio | `selftest.py`: subtitle and text import, output format (no speech model needed) |
+| `pii-guard` | 09:20, before any text goes to a model | `selftest.py`: emails, French phones, IBAN checksum, social security key, cards (SIRET kept), names, addresses; same value gives the same token; amounts untouched |
 | `interview-to-table` | 09:20 | `selftest.py`: French durations and frequencies, invented quotes dropped |
 | `process-miner` | 09:30 | `selftest.py`: 60-case French invoice log with a known approval wait, a loop, bad rows; claims SQL re-run in DuckDB |
 | `value-stream-diagnostic` | 09:50 | `selftest.py`: 4 tasks with known ABC classes, a constraint from a process-miner folder, a balanced FEC (EBITDA €240k) |
 | `blocker-correlator` | 10:05 | `selftest.py`: 12 wires, 4 above the limit signed by the wrong role (€320,000), a KYC blocker adding 152 h vs 43 h |
 | `anomaly-scan` | 10:15 | `selftest.py`: planted duplicate, same reference twice, outlier, weekend payment, changed IBAN, bad IBAN checksum |
+| `context-graph` | 10:15 | `selftest.py`: objects and links proposed from key columns, an extension table, orphans, one case's neighbourhood |
 | `doc-extractor` | 09:00-10:30 and the build | `selftest.py`: 6 documents (digital, bad totals, hidden instruction, Factur-X, scan, changed IBAN) |
 | `ocr-eval` | After a first extraction run | `selftest.py`: 10 fake documents with known errors, an accepted injection, cost log |
 | `use-case-ranker` | 10:30-11:00 | Two example candidates, base case checked by hand |
 | `agent-spec` | 11:00-11:30 | The capital call example passes; a broken spec gives 5 errors |
+| `semantic-rules` | 11:00 and the build | `selftest.py`: definitions become views, block beats person beats warn, a missing parameter is skipped, writes are refused |
+| `eval-guardrails` | 15:30 | `selftest.py`: a fake safe agent passes; an unsafe one (executes a prepare-only action, accepts an injection) is NOT SAFE TO DEMO |
+| `demo-kit` | 16:30 | `selftest.py`: timed script with missing numbers flagged, log table filtered by case |
 | `pitch-builder` | 17:15 | `selftest.py`: rounding, % as share, units must agree ("1 document" never matches a 0.92 share), no-claim lines |
 
 Run every self-test in one go:
